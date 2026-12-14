@@ -94,7 +94,7 @@ jobs:
           path: Aseprite-Linux
 
   build-macos:
-    runs-on: macos-13
+    runs-on: macos-latest
     steps:
       - name: Checkout Aseprite
         uses: actions/checkout@v4
