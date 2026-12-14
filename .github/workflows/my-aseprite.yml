@@ -1,27 +1,31 @@
 name: Build Aseprite
+
 on:
   workflow_dispatch:
 
 jobs:
   build-windows:
-    runs-on: windows-latest
+    runs-on: windows-2022
     steps:
       - name: Checkout Aseprite
         uses: actions/checkout@v4
         with:
           submodules: recursive
 
-      - name: Download Skia
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release download --repo aseprite/skia --pattern "Skia-Windows-Release-x64.zip"
-          Expand-Archive -Path "Skia-Windows-Release-x64.zip" -DestinationPath "C:\deps\skia"
-
       - name: Setup MSVC
         uses: ilammy/msvc-dev-cmd@v1
 
-      - name: Configure and Build
+      - name: Install Ninja
+        run: choco install ninja -y
+
+      - name: Download Skia
+        run: |
+          mkdir C:\deps\skia
+          cd C:\deps\skia
+          curl -L -O https://github.com
+          7z x Skia-Windows-Release-x64.zip
+
+      - name: Build Aseprite
         run: |
           mkdir build
           cd build
@@ -31,10 +35,106 @@ jobs:
       - name: Package Aseprite
         run: |
           mkdir Aseprite-Windows
-          xcopy /E /I build\bin\* Aseprite-Windows\
+          xcopy /E /I /Y build\bin\* Aseprite-Windows\
 
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
           name: Aseprite-Windows
           path: Aseprite-Windows
+
+  build-linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout Aseprite
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++ clang libc++-dev libc++abi-dev cmake ninja-build libx11-dev libxcursor-dev libxi-dev libgl1-mesa-dev libfontconfig1-dev unzip curl
+
+      - name: Download Skia
+        run: |
+          mkdir -p $HOME/deps/skia
+          cd $HOME/deps/skia
+          curl -L -O https://github.com
+          unzip Skia-Linux-Release-x64-libstdc++.zip
+
+      - name: Build Aseprite
+        run: |
+          mkdir build
+          cd build
+          export CC=clang
+          export CXX=clang++
+          cmake \
+            -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DCMAKE_CXX_FLAGS:STRING=-stdlib=libstdc++ \
+            -DCMAKE_EXE_LINKER_FLAGS:STRING=-stdlib=libstdc++ \
+            -DLAF_BACKEND=skia \
+            -DSKIA_DIR=$HOME/deps/skia \
+            -DSKIA_LIBRARY_DIR=$HOME/deps/skia/out/Release-x64 \
+            -DSKIA_LIBRARY=$HOME/deps/skia/out/Release-x64/libskia.a \
+            -DUSE_SHARED_CURL=OFF \
+            -G Ninja \
+            ..
+          ninja aseprite
+
+      - name: Package Aseprite
+        run: |
+          mkdir -p Aseprite-Linux
+          cp -r build/bin/* Aseprite-Linux/
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Aseprite-Linux
+          path: Aseprite-Linux
+
+  build-macos:
+    runs-on: macos-13
+    steps:
+      - name: Checkout Aseprite
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install Ninja
+        run: brew install ninja cmake
+
+      - name: Download Skia
+        run: |
+          mkdir -p $HOME/deps/skia
+          cd $HOME/deps/skia
+          curl -L -O https://github.com
+          unzip Skia-macOS-Release-x64.zip
+
+      - name: Build Aseprite
+        run: |
+          mkdir build
+          cd build
+          cmake \
+            -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DCMAKE_OSX_ARCHITECTURES=x86_64 \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 \
+            -DLAF_BACKEND=skia \
+            -DSKIA_DIR=$HOME/deps/skia \
+            -DSKIA_LIBRARY_DIR=$HOME/deps/skia/out/Release-x64 \
+            -DSKIA_LIBRARY=$HOME/deps/skia/out/Release-x64/libskia.a \
+            -DUSE_SHARED_CURL=OFF \
+            -G Ninja \
+            ..
+          ninja aseprite
+
+      - name: Package Aseprite
+        run: |
+          mkdir -p Aseprite-macOS
+          cp -r build/bin/* Aseprite-macOS/
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Aseprite-macOS
+          path: Aseprite-macOS
