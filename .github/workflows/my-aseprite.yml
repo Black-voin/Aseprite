@@ -4,8 +4,8 @@ on:
   workflow_dispatch:
 
 jobs:
-  build-linux:
-    runs-on: ubuntu-22.04
+  build-macos:
+    runs-on: macos-latest
     steps:
       - name: Checkout Aseprite
         uses: actions/checkout@v4
@@ -13,10 +13,7 @@ jobs:
           submodules: recursive
 
       - name: Install dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y g++ cmake ninja-build libx11-dev libxcursor-dev libxi-dev libxrandr-dev libgl1-mesa-dev libfontconfig1-dev unzip
-
+        run: brew install ninja cmake
 
       - name: Download Skia
         env:
@@ -24,8 +21,8 @@ jobs:
         run: |
           mkdir -p $HOME/deps/skia
           cd $HOME/deps/skia
-          gh release download m124-08a5439a6b --repo aseprite/skia --pattern "Skia-Linux-Release-x64.zip"
-          unzip Skia-Linux-Release-x64.zip
+          gh release download m124-08a5439a6b --repo aseprite/skia --pattern "Skia-macOS-Release-x64.zip"
+          unzip Skia-macOS-Release-x64.zip
 
       - name: Build Aseprite
         run: |
@@ -33,6 +30,8 @@ jobs:
           cd build
           cmake \
             -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DCMAKE_OSX_ARCHITECTURES=x86_64 \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 \
             -DLAF_BACKEND=skia \
             -DSKIA_DIR=$HOME/deps/skia \
             -DSKIA_LIBRARY_DIR=$HOME/deps/skia/out/Release-x64 \
@@ -44,11 +43,11 @@ jobs:
 
       - name: Package Aseprite
         run: |
-          mkdir -p Aseprite-Linux
-          cp -r build/bin/* Aseprite-Linux/
+          mkdir -p Aseprite-macOS
+          cp -r build/bin/* Aseprite-macOS/
 
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Aseprite-Linux
-          path: Aseprite-Linux
+          name: Aseprite-macOS
+          path: Aseprite-macOS
