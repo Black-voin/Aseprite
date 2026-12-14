@@ -19,10 +19,12 @@ jobs:
         run: choco install ninja -y
 
       - name: Download Skia
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           mkdir C:\deps\skia
           cd C:\deps\skia
-          curl -L -O https://github.com
+          gh release download m124-08a5439a6b --repo aseprite/skia --pattern "Skia-Windows-Release-x64.zip"
           7z x Skia-Windows-Release-x64.zip
 
       - name: Build Aseprite
@@ -54,13 +56,15 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y g++ clang libc++-dev libc++abi-dev cmake ninja-build libx11-dev libxcursor-dev libxi-dev libgl1-mesa-dev libfontconfig1-dev unzip curl
+          sudo apt-get install -y g++ clang libc++-dev libc++abi-dev cmake ninja-build libx11-dev libxcursor-dev libxi-dev libgl1-mesa-dev libfontconfig1-dev unzip
 
       - name: Download Skia
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p $HOME/deps/skia
           cd $HOME/deps/skia
-          curl -L -O https://github.com
+          gh release download m124-08a5439a6b --repo aseprite/skia --pattern "Skia-Linux-Release-x64-libstdc++.zip"
           unzip Skia-Linux-Release-x64-libstdc++.zip
 
       - name: Build Aseprite
@@ -72,7 +76,7 @@ jobs:
           cmake \
             -DCMAKE_BUILD_TYPE=RelWithDebInfo \
             -DCMAKE_CXX_FLAGS:STRING=-stdlib=libstdc++ \
-            -DCMAKE_EXE_LINKER_FLAGS:STRING=-stdlib=libc++ \
+            -DCMAKE_EXE_LINKER_FLAGS:STRING=-stdlib=libstdc++ \
             -DLAF_BACKEND=skia \
             -DSKIA_DIR=$HOME/deps/skia \
             -DSKIA_LIBRARY_DIR=$HOME/deps/skia/out/Release-x64 \
@@ -92,49 +96,3 @@ jobs:
         with:
           name: Aseprite-Linux
           path: Aseprite-Linux
-
-  build-macos:
-    runs-on: macos-latest
-    steps:
-      - name: Checkout Aseprite
-        uses: actions/checkout@v4
-        with:
-          submodules: recursive
-
-      - name: Install Ninja
-        run: brew install ninja cmake
-
-      - name: Download Skia
-        run: |
-          mkdir -p $HOME/deps/skia
-          cd $HOME/deps/skia
-          curl -L -O https://github.com
-          unzip Skia-macOS-Release-x64.zip
-
-      - name: Build Aseprite
-        run: |
-          mkdir build
-          cd build
-          cmake \
-            -DCMAKE_BUILD_TYPE=RelWithDebInfo \
-            -DCMAKE_OSX_ARCHITECTURES=x86_64 \
-            -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 \
-            -DLAF_BACKEND=skia \
-            -DSKIA_DIR=$HOME/deps/skia \
-            -DSKIA_LIBRARY_DIR=$HOME/deps/skia/out/Release-x64 \
-            -DSKIA_LIBRARY=$HOME/deps/skia/out/Release-x64/libskia.a \
-            -DUSE_SHARED_CURL=OFF \
-            -G Ninja \
-            ..
-          ninja aseprite
-
-      - name: Package Aseprite
-        run: |
-          mkdir -p Aseprite-macOS
-          cp -r build/bin/* Aseprite-macOS/
-
-      - name: Upload Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: Aseprite-macOS
-          path: Aseprite-macOS
